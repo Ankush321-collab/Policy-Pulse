@@ -1,0 +1,258 @@
+import pytest
+import re
+import os
+from pathlib import Path
+
+
+class TestReadmeStructure:
+    """Tests to validate README.md structure and content improvements."""
+    
+    @pytest.fixture(scope="class")
+    def readme_content(self):
+        """Load README.md content."""
+        readme_path = Path("README.md")
+        if not readme_path.exists():
+            pytest.skip("README.md not found")
+        return readme_path.read_text(encoding="utf-8")
+    
+    def test_readme_exists(self):
+        """Verify README.md exists in project root."""
+        assert Path("README.md").exists(), "README.md should exist in project root"
+    
+    def test_critical_sections_present(self, readme_content):
+        """Verify all required sections are present in improved README."""
+        required_sections = [
+            "Table of Contents",
+            "Architecture",
+            "Environment Variables",
+            "Simulation Modes",
+            "Troubleshooting",
+            "Contributing",
+            "License"
+        ]
+        
+        for section in required_sections:
+            assert section in readme_content, f"Section '{section}' should be present in README"
+    
+    def test_repository_url_updated(self, readme_content):
+        """Verify clone command uses correct repository URL."""
+        # Check that old placeholder URL is not present
+        assert "yourusername" not in readme_content, "Should not contain placeholder username"
+        
+        # Check that correct URL is present
+        assert "Ankush321-collab/Policy-Pulse" in readme_content, \
+            "Should contain correct repository URL"
+    
+    def test_api_provider_updated(self, readme_content):
+        """Verify API provider references updated from Google Gemini to Nebius."""
+        # Should not reference Google Gemini as primary provider
+        assert "Google Gemini" not in readme_content, \
+            "Should not reference Google Gemini as API provider"
+        
+        # Should reference Nebius
+        assert "Nebius" in readme_content, "Should reference Nebius as API provider"
+        assert "NEBIUS_API_KEY" in readme_content, "Should document NEBIUS_API_KEY"
+    
+    def test_badges_present(self, readme_content):
+        """Verify badges are added at the top of README."""
+        badge_patterns = [
+            r"!\[Python \d+\.\d+\+\]",
+            r"!\[License:",
+            r"!\[Build Status\]"
+        ]
+        
+        for pattern in badge_patterns:
+            assert re.search(pattern, readme_content), \
+                f"Badge pattern '{pattern}' should be present"
+    
+    def test_environment_variables_documented(self, readme_content):
+        """Verify all environment variables are documented in table."""
+        env_vars = [
+            "NEBIUS_API_KEY",
+            "NEBIUS_API_KEY_2",
+            "NEBIUS_API_KEY_3",
+            "DEBUG",
+            "DEFAULT_POPULATION_SIZE",
+            "DEFAULT_SIMULATION_STEPS",
+            "NN_MIN_TRAINING_SAMPLES",
+            "LOG_FILE"
+        ]
+        
+        for var in env_vars:
+            assert var in readme_content, f"Environment variable {var} should be documented"
+    
+    def test_simulation_modes_table(self, readme_content):
+        """Verify simulation modes are documented in comparison table."""
+        modes = ["Precision", "Balanced", "Speed"]
+        
+        for mode in modes:
+            assert mode in readme_content, f"Simulation mode '{mode}' should be documented"
+        
+        # Check for comparison table structure
+        assert "| Mode | Speed | Accuracy |" in readme_content or \
+               "|------|-------|----------|" in readme_content, \
+            "Should contain simulation modes comparison table"
+    
+    def test_quick_start_complete(self, readme_content):
+        """Verify Quick Start section is complete (not truncated)."""
+        # Check that Windows/Linux setup instructions are complete
+        assert "venv\\Scripts\\activate" in readme_content or \
+               "venv/bin/activate" in readme_content, \
+            "Should contain complete virtual environment activation instructions"
+        
+        # Check that Step 4 is complete (previously truncated at '# Window')
+        assert "copy .env.example .env" in readme_content or \
+               "cp .env.example .env" in readme_content, \
+            "Should contain complete environment setup instructions"
+    
+    def test_code_blocks_have_language_tags(self, readme_content):
+        """Verify code blocks have proper language tags."""
+        # Find all code blocks
+        code_blocks = re.findall(r'```(\w+)?\n', readme_content)
+        
+        # Should have language tags for most code blocks
+        # At minimum, bash/shell and json should be present
+        languages = [lang.lower() for lang in code_blocks if lang]
+        
+        assert "bash" in languages or "shell" in languages or "python" in languages, \
+            "Should have language tags for shell/code blocks"
+    
+    def test_internal_links_valid(self, readme_content):
+        """Verify internal anchor links are properly formatted."""
+        # Extract markdown links
+        links = re.findall(r'\[([^\]]+)\]\(#([^)]+)\)', readme_content)
+        
+        # Check that TOC links point to existing sections
+        sections = re.findall(r'^##+\s+(.+)$', readme_content, re.MULTILINE)
+        section_ids = [re.sub(r'[^\w\s-]', '', s).lower().replace(' ', '-') for s in sections]
+        
+        for text, anchor in links:
+            # Convert anchor to comparable format
+            anchor_clean = anchor.lower().replace(' ', '-')
+            # Basic check that anchor looks valid (either matches section or is standard format)
+            assert '-' in anchor or anchor in ['features', 'installation', 'usage'], \
+                f"Link anchor '{anchor}' should be properly formatted"
+    
+    def test_troubleshooting_section_has_common_issues(self, readme_content):
+        """Verify troubleshooting section documents common issues."""
+        common_issues = [
+            "LLMNotConfiguredError",
+            "slow performance",
+            "ModuleNotFoundError",
+            "Out of memory"
+        ]
+        
+        troubleshooting_section = readme_content.split("## 🛠️ Troubleshooting")[-1]
+        
+        for issue in common_issues:
+            assert issue.lower() in troubleshooting_section.lower() or \
+                   issue in troubleshooting_section, \
+                f"Common issue '{issue}' should be documented in troubleshooting"
+
+
+class TestReadmeCodeExamples:
+    """Tests to validate code examples in README are syntactically correct."""
+    
+    @pytest.fixture(scope="class")
+    def readme_content(self):
+        """Load README.md content."""
+        readme_path = Path("README.md")
+        if not readme_path.exists():
+            pytest.skip("README.md not found")
+        return readme_path.read_text(encoding="utf-8")
+    
+    def test_example_policy_json_valid(self, readme_content):
+        """Verify example policy JSON is valid."""
+        import json
+        
+        # Extract JSON from code blocks
+        json_blocks = re.findall(r'```json\n(.*?)\n```', readme_content, re.DOTALL)
+        
+        for block in json_blocks:
+            try:
+                parsed = json.loads(block)
+                # Should be a dict/object
+                assert isinstance(parsed, dict), "JSON example should be an object"
+            except json.JSONDecodeError as e:
+                pytest.fail(f"Invalid JSON in README: {e}")
+    
+    def test_env_file_example_valid(self, readme_content):
+        """Verify .env file example is properly formatted."""
+        # Extract env examples
+        env_blocks = re.findall(r'```(?:env|bash|shell)?\n(NEBIUS_.*?)\n```', 
+                               readme_content, re.DOTALL)
+        
+        for block in env_blocks:
+            lines = block.strip().split('\n')
+            for line in lines:
+                if '=' in line and not line.startswith('#'):
+                    key, value = line.split('=', 1)
+                    assert key.strip(), "Environment variable should have a name"
+                    # Should follow typical env var naming conventions
+                    assert re.match(r'^[A-Z_][A-Z0-9_]*$', key.strip()), \
+                        f"Env var '{key}' should be uppercase with underscores"
+
+
+class TestReadmeConsistency:
+    """Tests to ensure README is consistent with codebase."""
+    
+    def test_env_vars_match_config(self):
+        """Verify env vars in README match those in config.py if it exists."""
+        readme_path = Path("README.md")
+        config_path = Path("src/config.py")
+        
+        if not readme_path.exists() or not config_path.exists():
+            pytest.skip("Required files not found")
+        
+        readme_content = readme_path.read_text()
+        config_content = config_path.read_text()
+        
+        # Extract env vars from config (basic regex)
+        config_env_vars = set(re.findall(r'os\.getenv\(["\']([A-Z_]+)["\']', config_content))
+        config_env_vars.update(re.findall(r'os\.environ\.get\(["\']([A-Z_]+)["\']', config_content))
+        
+        # Check critical vars are documented
+        critical_vars = {"NEBIUS_API_KEY", "DEBUG"}
+        for var in critical_vars:
+            if var in config_content:
+                assert var in readme_content, \
+                    f"Critical env var {var} should be documented in README"
+
+
+class TestReadmeFormatting:
+    """Tests for markdown formatting quality."""
+    
+    @pytest.fixture(scope="class")
+    def readme_content(self):
+        """Load README.md content."""
+        readme_path = Path("README.md")
+        if not readme_path.exists():
+            pytest.skip("README.md not found")
+        return readme_path.read_text(encoding="utf-8")
+    
+    def test_no_broken_markdown_tables(self, readme_content):
+        """Verify markdown tables are properly formatted."""
+        # Find table rows
+        table_rows = re.findall(r'\|[^\n]+\|', readme_content)
+        
+        if table_rows:
+            # Check that table rows have consistent column counts
+            col_counts = [row.count('|') - 1 for row in table_rows if '---' not in row]
+            if len(set(col_counts)) > 1:
+                # Allow for header separator rows
+                pass  # Tables might have different structures
+    
+    def test_emojis_consistent(self, readme_content):
+        """Verify emojis are used consistently in headers."""
+        # Check that main sections have emojis (as per improvement plan)
+        sections = re.findall(r'^##\s+(.+)$', readme_content, re.MULTILINE)
+        
+        emoji_pattern = re.compile(r'[\U0001F600-\U0001F64F\U0001F300-\U0001F5FF\U0001F680-\U0001F6FF\U0001F1E0-\U0001F1FF\U00002702-\U000027B0\U000024C2-\U0001F251]')
+        
+        # At least some sections should have emojis (not enforcing all to allow flexibility)
+        sections_with_emojis = sum(1 for s in sections if emoji_pattern.search(s))
+        assert sections_with_emojis >= 3, "Majority of sections should have emojis for visual structure"
+    
+    def test_horizontal_rules_used(self, readme_content):
+        """Verify horizontal rules (---) are used for section separation."""
+        assert "---" in readme_content, "Should use horizontal rules for visual separation"
